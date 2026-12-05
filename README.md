@@ -108,7 +108,8 @@ where id = (select id from auth.users where email = '관리자 이메일');
 
 ## 배포 (Render)
 
-- Build Command: `npm install && npm run build` (devDependencies 포함 설치 필요)
+- Build Command: `npm ci --include=dev && npm run build` (TypeScript 빌드에 devDependencies가 필요해서 `--include=dev`)
+- Health Check Path: `/health`
 - Start Command: `npm start`
 - 환경변수: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `CLIENT_URL=https://lovefree.vercel.app`, `NODE_VERSION=24`
 - 배포 후 클라이언트(Vercel)의 `VITE_API_URL`을 서버 주소로 설정하고 다시 배포합니다.
