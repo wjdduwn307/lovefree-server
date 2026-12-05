@@ -41,6 +41,7 @@ export type PlaceReviewRow = {
   author_tone: number;
   likes: number;
   is_liked: boolean;
+  author_left: boolean | null;
 };
 
 export type PlaceReview = {
@@ -56,6 +57,7 @@ export type PlaceReview = {
   authorTone: number;
   likes: number;
   isLiked: boolean;
+  authorLeft: boolean;
 };
 
 export const toCategory = (value: string): PlaceCategory =>
@@ -95,5 +97,6 @@ export function toPlaceReview(row: PlaceReviewRow, imageUrl: (path: string) => s
     authorTone: row.author_tone,
     likes: row.likes,
     isLiked: row.is_liked,
+    authorLeft: row.author_left ?? false,
   };
 }

@@ -39,6 +39,7 @@ describe("인증", () => {
     ["delete", "/api/comments/1"],
     ["post", "/api/places/reviews"],
     ["get", "/api/places/saved"],
+    ["delete", "/api/users/account"],
   ] as const)("로그인 없이 %s %s → 401", async (method, path) => {
     const res = await request(app)[method](path);
     expect(res.status).toBe(401);

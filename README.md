@@ -10,7 +10,7 @@
 | --- | --- |
 | 브라우저의 Supabase SDK | 회원가입·로그인, 액세스 토큰 보관·갱신 |
 | Supabase Auth | 계정 인증, 토큰 발급 (이메일·Google) |
-| **Express 서버 (이 저장소)** | 요청 토큰 검증, 프로필 역할(`user_type`) 확인, 업무 API 처리 |
+| **Express 서버 (이 저장소)** | 요청 토큰 검증, 프로필 역할(`user_type`) 확인, 업무 API 처리, 회원 탈퇴 |
 | PostgreSQL (Supabase) | 프로필·글·댓글·장소·문의 저장, RLS로 행 단위 권한 검사 |
 
 ```
@@ -28,7 +28,17 @@
 1. **1차 검사 (Express):** `readAuth`가 토큰을 검증하고, `isAuthenticated`·`requireAdmin`이 로그인과 관리자 역할을 확인합니다.
 2. **2차 검사 (DB RLS):** DB가 같은 사용자 기준으로 "본인 글만 수정", "관리자만 문의 열람"을 다시 확인합니다.
 
-서버에 secret 키가 없으므로 서버 코드에 실수가 있어도 다른 사람의 데이터를 바꿀 수 없습니다.
+평소 요청에는 secret 키를 쓰지 않으므로, 서버 코드에 실수가 있어도 다른 사람의 데이터를 바꿀 수 없습니다.
+
+### secret 키를 쓰는 곳: 회원 탈퇴
+
+secret 키는 모든 RLS를 무시하는 마스터키라서 꼭 필요한 곳에만 씁니다. 회원 탈퇴는 Supabase Auth의 **계정 자체**를 지워야 하는데, 이건 사용자 토큰으로는 할 수 없어서 secret 키(`auth.admin.deleteUser`)를 씁니다 (`getAdminClient()`).
+
+- `DELETE /api/users/account`: 본인만, **관리자 계정은 403**으로 막습니다 (관리자가 없어지지 않게)
+- 계정이 지워지면 DB가 한 번의 삭제 안에서 나머지를 처리합니다 (`016_account_withdrawal.sql`)
+  - 글·해결 후기·댓글·장소 후기: 남김. `author_left = true` 표시 + 작성자 연결(`user_id`) 끊기 → 화면에 회색 "떠난 해방이"
+  - 프로필·공감·저장 목록·카페 기록: 삭제
+  - 처음에 넣은 샘플 글은 작성자가 없어도 `author_left = false`라서 "떠난 해방이"로 보이지 않습니다
 
 ## API
 
@@ -39,6 +49,7 @@
 | 상태 확인 | `GET /health` | 공개 |
 | 현재 사용자·역할 | `GET /api/auth/me` | 로그인 |
 | 내 프로필 | `GET·PUT /api/users/profile` | 로그인 |
+| 회원 탈퇴 | `DELETE /api/users/account` | 로그인 (관리자 제외) |
 | 글 목록·검색 | `GET /api/posts`, `GET /api/posts?q=검색어` | 공개 |
 | 글 상세 | `GET /api/posts/:id` | 공개 |
 | 저장한 글·내 글 | `GET /api/posts/saved`, `GET /api/posts/mine` | 로그인 |
@@ -78,7 +89,7 @@ tests/                    jest + supertest
 
 ```bash
 npm install
-cp .env.example .env      # SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, CLIENT_URL
+cp .env.example .env      # SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, CLIENT_URL
 npm run dev               # http://localhost:3000
 npm test                  # DB 없이 라우팅·인증·권한·입력 검사 테스트
 npm run build && npm start
@@ -86,7 +97,7 @@ npm run build && npm start
 
 ## DB 준비
 
-Supabase SQL Editor에서 `supabase/setup.sql`, `002_…` ~ `015_…`를 번호 순서대로 한 번씩 실행합니다. `seed_*.sql`은 예시 데이터입니다.
+Supabase SQL Editor에서 `supabase/setup.sql`, `002_…` ~ `016_…`를 번호 순서대로 한 번씩 실행합니다. `seed_*.sql`은 예시 데이터입니다.
 
 `015_profile_user_type.sql`이 관리자 구분을 `profiles.user_type`으로 옮깁니다. 사용자는 자기 `user_type`을 바꿀 수 없고, 관리자 지정은 SQL Editor에서 합니다.
 
@@ -99,5 +110,5 @@ where id = (select id from auth.users where email = '관리자 이메일');
 
 - Build Command: `npm install && npm run build` (devDependencies 포함 설치 필요)
 - Start Command: `npm start`
-- 환경변수: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CLIENT_URL=https://lovefree.vercel.app`, `NODE_VERSION=24`
+- 환경변수: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `CLIENT_URL=https://lovefree.vercel.app`, `NODE_VERSION=24`
 - 배포 후 클라이언트(Vercel)의 `VITE_API_URL`을 서버 주소로 설정하고 다시 배포합니다.

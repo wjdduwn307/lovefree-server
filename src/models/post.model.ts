@@ -19,6 +19,7 @@ export type PostRow = {
   resolution_body: string | null;
   resolution_changed: string[] | null;
   resolution_created_at: string | null;
+  author_left: boolean | null;
 };
 
 export type Post = {
@@ -36,6 +37,8 @@ export type Post = {
   isMine: boolean;
   isAdminAuthor: boolean;
   isLiked: boolean;
+  // 탈퇴한 사람이 쓴 글 ("떠난 해방이")
+  authorLeft: boolean;
   resolution: { title: string; body: string; changed: string[]; createdAt: string } | null;
 };
 
@@ -55,6 +58,7 @@ export function toPost(row: PostRow): Post {
     isMine: row.is_mine,
     isAdminAuthor: row.is_admin_author ?? false,
     isLiked: row.is_liked ?? false,
+    authorLeft: row.author_left ?? false,
     resolution:
       row.resolution_title && row.resolution_created_at
         ? {

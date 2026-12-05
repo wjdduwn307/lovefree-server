@@ -13,6 +13,7 @@ export type CommentRow = {
   deleted: boolean | null;
   likes: number | null;
   is_liked: boolean | null;
+  author_left: boolean | null;
 };
 
 export type Comment = {
@@ -27,6 +28,7 @@ export type Comment = {
   deleted: boolean;
   likes: number;
   isLiked: boolean;
+  authorLeft: boolean;
 };
 
 export function toComment(row: CommentRow): Comment {
@@ -42,5 +44,6 @@ export function toComment(row: CommentRow): Comment {
     deleted: row.deleted ?? false,
     likes: row.likes ?? 0,
     isLiked: row.is_liked ?? false,
+    authorLeft: row.author_left ?? false,
   };
 }
