@@ -93,6 +93,8 @@ export const unsave = asyncHandler(async (req, res) => {
 });
 
 export const listComments = asyncHandler(async (req, res) => {
+  // 볼 수 없는 글(관리자가 숨긴 글 등)의 댓글은 주지 않음 → 글이 없으면 404
+  await posts.getPost(req.db, postId(req));
   res.json({ comments: await comments.listComments(req.db, postId(req)) });
 });
 
@@ -102,4 +104,35 @@ export const createComment = asyncHandler(async (req, res) => {
   const parentId = body.parentId === undefined || body.parentId === null ? null : numericId(body.parentId, "parentId");
   await comments.createComment(req.db, req.auth!.id, postId(req), text, parentId);
   res.status(201).json({ success: true });
+});
+
+// ---------- 관리자 (/api/admin/posts) ----------
+
+const reasonField = (req: Request, field = "reason") =>
+  textField(objectBody(req.body)[field], field, { required: true, min: 2, max: 200 });
+
+export const adminHidden = asyncHandler(async (req, res) => {
+  res.json({ posts: await posts.listHiddenPosts(req.db) });
+});
+
+export const adminDeleted = asyncHandler(async (req, res) => {
+  res.json({ logs: await posts.listDeletionLogs(req.db) });
+});
+
+// POST /api/admin/posts/:id/hide  { reason }
+export const adminHide = asyncHandler(async (req, res) => {
+  await posts.hidePost(req.db, postId(req), reasonField(req));
+  res.status(204).end();
+});
+
+// DELETE /api/admin/posts/:id/hide  → 다시 공개
+export const adminUnhide = asyncHandler(async (req, res) => {
+  await posts.unhidePost(req.db, postId(req));
+  res.status(204).end();
+});
+
+// POST /api/admin/posts/:id/delete  { reason }  → 완전히 삭제하고 기록을 남김
+export const adminDelete = asyncHandler(async (req, res) => {
+  await posts.adminDeletePost(req.db, postId(req), reasonField(req));
+  res.status(204).end();
 });

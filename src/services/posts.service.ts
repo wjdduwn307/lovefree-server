@@ -14,8 +14,14 @@ function rows(data: unknown) {
   return (data as PostRow[]).map(toPost);
 }
 
+// 목록·검색·저장 목록에는 숨긴 글을 빼요. (뷰가 숨긴 글을 글쓴이·관리자에게만 주지만, 그 사람들의 피드에도 안 보이게)
+// 내가 쓴 글 목록과 글 상세에서는 보여서 글쓴이가 "관리자가 숨긴 글"임을 알 수 있어요.
 export async function listPosts(db: SupabaseClient) {
-  const { data, error } = await db.from(VIEW).select("*").order("created_at", { ascending: false });
+  const { data, error } = await db
+    .from(VIEW)
+    .select("*")
+    .is("hidden_at", null)
+    .order("created_at", { ascending: false });
   if (error) throwDatabaseError(error);
   return rows(data);
 }
@@ -33,7 +39,7 @@ export async function searchPosts(db: SupabaseClient, query: string) {
   // *는 DB 필터에서 "아무 글자"로 해석되므로 검색어에서 제외
   const words = query.replace(/\*/g, " ").split(/\s+/).filter(Boolean).slice(0, 10);
   if (words.length === 0) return [];
-  let request = db.from(VIEW).select("*");
+  let request = db.from(VIEW).select("*").is("hidden_at", null);
   for (const word of words) {
     const pattern = searchPattern(word);
     request = request.or(SEARCH_COLUMNS.map((column) => `${column}.ilike.${pattern}`).join(","));
@@ -48,6 +54,7 @@ export async function listSavedPosts(db: SupabaseClient) {
     .from(VIEW)
     .select("*")
     .not("saved_at", "is", null)
+    .is("hidden_at", null)
     .order("saved_at", { ascending: false });
   if (error) throwDatabaseError(error);
   return rows(data);
@@ -138,3 +145,58 @@ export const unsavePost = (db: SupabaseClient, id: number) => remove(db, "saved_
 export const likeComment = (db: SupabaseClient, id: number) =>
   insertIgnoringDuplicate(db, "comment_likes", { comment_id: id });
 export const unlikeComment = (db: SupabaseClient, id: number) => remove(db, "comment_likes", "comment_id", id);
+
+// ---------- 관리자: 숨기기 → 되돌리기 또는 삭제(기록 남김) (021) ----------
+// 남의 글은 RLS로 바꿀 수 없어서, 관리자인지 다시 확인하는 DB 함수를 불러요.
+
+async function adminCall(db: SupabaseClient, fn: string, args: Record<string, unknown>) {
+  const { data, error } = await db.rpc(fn, args);
+  if (error) throwDatabaseError(error);
+  if (data !== true) throw new HttpError(404, "글을 찾을 수 없습니다.");
+}
+
+export const hidePost = (db: SupabaseClient, id: number, reason: string) =>
+  adminCall(db, "admin_hide_post", { p_post: id, p_reason: reason });
+export const unhidePost = (db: SupabaseClient, id: number) => adminCall(db, "admin_unhide_post", { p_post: id });
+export const adminDeletePost = (db: SupabaseClient, id: number, reason: string) =>
+  adminCall(db, "admin_delete_post", { p_post: id, p_reason: reason });
+
+export async function listHiddenPosts(db: SupabaseClient) {
+  const { data, error } = await db
+    .from(VIEW)
+    .select("*")
+    .not("hidden_at", "is", null)
+    .order("hidden_at", { ascending: false });
+  if (error) throwDatabaseError(error);
+  return rows(data);
+}
+
+type DeletionLogRow = {
+  id: number;
+  post_id: number;
+  category: string | null;
+  title: string;
+  body_excerpt: string;
+  hidden_reason: string | null;
+  reason: string;
+  deleted_at: string;
+};
+
+export async function listDeletionLogs(db: SupabaseClient) {
+  const { data, error } = await db
+    .from("post_deletion_logs")
+    .select("*")
+    .order("deleted_at", { ascending: false })
+    .limit(200);
+  if (error) throwDatabaseError(error);
+  return (data as DeletionLogRow[]).map((row) => ({
+    id: row.id,
+    postId: row.post_id,
+    category: row.category,
+    title: row.title,
+    bodyExcerpt: row.body_excerpt,
+    hiddenReason: row.hidden_reason,
+    reason: row.reason,
+    deletedAt: row.deleted_at,
+  }));
+}

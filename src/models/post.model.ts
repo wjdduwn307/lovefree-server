@@ -20,6 +20,9 @@ export type PostRow = {
   resolution_changed: string[] | null;
   resolution_created_at: string | null;
   author_left: boolean | null;
+  // 관리자가 숨긴 글 (글쓴이·관리자만 받음, 021)
+  hidden_at?: string | null;
+  hidden_reason?: string | null;
 };
 
 export type Post = {
@@ -39,6 +42,9 @@ export type Post = {
   isLiked: boolean;
   // 탈퇴한 사람이 쓴 글 ("떠난 해방이")
   authorLeft: boolean;
+  // 관리자가 숨긴 글이면 숨긴 시각과 이유
+  hiddenAt: string | null;
+  hiddenReason: string | null;
   resolution: { title: string; body: string; changed: string[]; createdAt: string } | null;
 };
 
@@ -59,6 +65,8 @@ export function toPost(row: PostRow): Post {
     isAdminAuthor: row.is_admin_author ?? false,
     isLiked: row.is_liked ?? false,
     authorLeft: row.author_left ?? false,
+    hiddenAt: row.hidden_at ?? null,
+    hiddenReason: row.hidden_reason ?? null,
     resolution:
       row.resolution_title && row.resolution_created_at
         ? {
