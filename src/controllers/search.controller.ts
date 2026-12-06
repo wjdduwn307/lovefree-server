@@ -9,7 +9,9 @@ export const hot = asyncHandler(async (req, res) => {
 
 export const log = asyncHandler(async (req, res) => {
   const term = textField(objectBody(req.body).term, "term", { required: true, max: 100 });
-  await search.recordSearch(req.db, term);
+  // 인기 검색어는 로그인한 사용자의 검색만 집계 (020). 비로그인은 DB를 부르지 않고 그냥 끝냄
+  // → 검색 화면은 로그인 여부와 상관없이 그대로 동작하고, 집계만 빠짐
+  if (req.auth) await search.recordSearch(req.db, term);
   res.status(204).end();
 });
 

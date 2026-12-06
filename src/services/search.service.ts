@@ -21,8 +21,12 @@ export async function adminTerms(db: SupabaseClient) {
   return (data as AdminTermRow[]).map(toAdminTerm);
 }
 
+// 이름·순위 고정·숨김만 원래대로. 줄을 지우지 않는 이유: 기본 점수(base_score, 020)는 남겨야 해서
 export async function restoreTerm(db: SupabaseClient, term: string) {
-  const { error } = await db.from("search_term_overrides").delete().eq("term", term);
+  const { error } = await db
+    .from("search_term_overrides")
+    .update({ label: null, pinned_rank: null, hidden: false })
+    .eq("term", term);
   if (error) throwDatabaseError(error);
 }
 
