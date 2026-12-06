@@ -1,5 +1,6 @@
 import request from "supertest";
 import createApp from "../src/app";
+import { INQUIRY_LIMIT } from "../src/middleware/rateLimit.middleware";
 
 // DB에 연결하지 않고 확인할 수 있는 부분: 라우팅, 인증·권한 검사, 입력 검사, CORS
 process.env.SUPABASE_URL = "https://example.supabase.co";
@@ -84,6 +85,12 @@ describe("입력 검사", () => {
     expect(res.status).toBe(400);
   });
 
+  it("로그인 없이 보낸 검색 기록은 DB를 부르지 않고 204", async () => {
+    // 테스트용 Supabase 주소는 가짜라서 DB를 불렀다면 503이 나옴
+    const res = await request(app).post("/api/search/log").send({ term: "연락 문제" });
+    expect(res.status).toBe(204);
+  });
+
   it("깨진 JSON은 400", async () => {
     const res = await request(app)
       .post("/api/search/log")
@@ -94,6 +101,30 @@ describe("입력 검사", () => {
 
   it("글 ID가 숫자가 아니면 400", async () => {
     const res = await request(app).get("/api/posts/abc");
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("요청 횟수 제한", () => {
+  it(`같은 IP의 문의는 ${INQUIRY_LIMIT}건까지 받고 그다음은 429`, async () => {
+    // 횟수를 따로 세도록 새 앱을 만듦. 입력이 틀린 요청(400)도 횟수에 포함돼서 DB 없이 확인 가능
+    const limitedApp = createApp();
+    const send = () =>
+      request(limitedApp).post("/api/inquiries").send({ category: "아무거나", body: "다섯 글자 이상" });
+    for (let i = 0; i < INQUIRY_LIMIT; i++) {
+      expect((await send()).status).toBe(400);
+    }
+    const blocked = await send();
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toMatchObject({ success: false, code: "RATE_LIMITED" });
+  });
+
+  it("문의 제한은 다른 API에 영향 없음", async () => {
+    const limitedApp = createApp();
+    for (let i = 0; i <= INQUIRY_LIMIT; i++) {
+      await request(limitedApp).post("/api/inquiries").send({});
+    }
+    const res = await request(limitedApp).post("/api/search/log").send({});
     expect(res.status).toBe(400);
   });
 });
