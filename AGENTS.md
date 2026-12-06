@@ -2,6 +2,7 @@
 
 연애해방 서비스의 Express API 서버. 클라이언트는 별도 저장소 `lovefree-client`(로컬 경로 `../lovefree`)에 있다.
 배포: https://lovefree-server.onrender.com (Render 무료 플랜이라 한동안 요청이 없으면 잠든다).
+서비스 요구사항 문서(PRD)는 클라이언트 저장소의 `docs/PRD.md`(로컬 `../lovefree/docs/PRD.md`)에 있다. 업무 규칙·권한을 바꾸면 PRD도 함께 고친다.
 
 ## 기술 스택과 폴더 구조
 - Express 5, TypeScript 5.9 (`"type": "commonjs"`), `@supabase/supabase-js`, Node 24.x (`.node-version`).
